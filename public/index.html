@@ -1,0 +1,492 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ReBlood: Smart Blood & Organ Emergency Finder</title>
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- FontAwesome Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <!-- Leaflet CSS & JS -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <link rel="stylesheet" href="style.css?v=2.1">
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            crimson: {
+              50: '#fff1f2',
+              100: '#ffe4e6',
+              500: '#f43f5e',
+              600: '#e11d48',
+              700: '#be123c',
+              800: '#9f1239',
+              900: '#881337'
+            }
+          }
+        }
+      }
+    }
+  </script>
+</head>
+<body class="bg-slate-900 text-slate-100 min-h-screen flex flex-col font-sans">
+
+  <!-- Top Navigation Bar -->
+  <header class="bg-slate-950/80 backdrop-blur border-b border-slate-800 sticky top-0 z-50">
+    <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-4">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-rose-600 to-red-500 flex items-center justify-center shadow-lg shadow-rose-600/30">
+          <i class="fa-solid fa-droplet text-white text-xl animate-pulse"></i>
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <span class="text-xl font-extrabold tracking-tight text-white">Re<span class="text-rose-500">Blood</span></span>
+            <span class="bg-rose-500/20 text-rose-400 text-xs px-2 py-0.5 rounded-full font-semibold border border-rose-500/30">Smart Emergency Engine</span>
+          </div>
+          <p class="text-xs text-slate-400">Real-time Geo-Matching for Blood & Organ Allocation</p>
+        </div>
+      </div>
+
+      <!-- Quick Metrics Bar -->
+      <div class="flex items-center gap-4 text-xs">
+        <div class="hidden md:flex items-center gap-2 bg-slate-900 px-3 py-1.5 rounded-lg border border-slate-800">
+          <span class="w-2 h-2 rounded-full bg-emerald-500 animate-ping"></span>
+          <span class="text-slate-400">Live Donors:</span>
+          <span id="statActiveDonors" class="font-bold text-emerald-400">9</span>
+        </div>
+        <div class="hidden md:flex items-center gap-2 bg-slate-900 px-3 py-1.5 rounded-lg border border-slate-800">
+          <i class="fa-solid fa-heart-pulse text-rose-500"></i>
+          <span class="text-slate-400">Lives Saved:</span>
+          <span id="statLivesSaved" class="font-bold text-rose-400">142</span>
+        </div>
+        <div class="flex items-center gap-2 bg-rose-950/40 text-rose-300 px-3 py-1.5 rounded-lg border border-rose-800/40">
+          <i class="fa-solid fa-triangle-exclamation animate-bounce"></i>
+          <span class="font-semibold">Active SOS: <span id="statActiveEmergencies" class="text-white font-bold">0</span></span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Navigation Tabs -->
+    <div class="max-w-7xl mx-auto px-4 flex space-x-1 border-t border-slate-800/60 overflow-x-auto text-sm">
+      <button onclick="switchTab('sos')" id="tab-sos" class="tab-btn active-tab px-4 py-2.5 font-medium border-b-2 border-rose-500 text-rose-400 flex items-center gap-2">
+        <i class="fa-solid fa-bullhorn"></i> Emergency SOS & Live Map
+      </button>
+      <button onclick="switchTab('donor')" id="tab-donor" class="tab-btn px-4 py-2.5 font-medium border-b-2 border-transparent text-slate-400 hover:text-slate-200 flex items-center gap-2">
+        <i class="fa-solid fa-user-check"></i> Donor Dashboard & Simulator
+      </button>
+      <button onclick="switchTab('organ')" id="tab-organ" class="tab-btn px-4 py-2.5 font-medium border-b-2 border-transparent text-slate-400 hover:text-slate-200 flex items-center gap-2">
+        <i class="fa-solid fa-hand-holding-medical"></i> Organ Coordination Registry
+      </button>
+      <button onclick="switchTab('banks')" id="tab-banks" class="tab-btn px-4 py-2.5 font-medium border-b-2 border-transparent text-slate-400 hover:text-slate-200 flex items-center gap-2">
+        <i class="fa-solid fa-hospital"></i> Blood Banks & Stock
+      </button>
+    </div>
+  </header>
+
+  <!-- Main Content Container -->
+  <main class="max-w-7xl mx-auto px-4 py-6 flex-1 w-full">
+
+    <!-- ============================================================== -->
+    <!-- TAB 1: EMERGENCY SOS & LIVE MAP                                -->
+    <!-- ============================================================== -->
+    <section id="view-sos" class="space-y-6">
+      
+      <!-- Top Alert Notification Banner (Hidden by default) -->
+      <div id="sosAlertBanner" class="hidden bg-gradient-to-r from-red-600 via-rose-600 to-red-700 p-4 rounded-xl shadow-2xl flex items-center justify-between border border-red-400/30 animate-pulse">
+        <div class="flex items-center gap-3">
+          <div class="p-2 bg-white/20 rounded-lg">
+            <i class="fa-solid fa-bell text-2xl text-white"></i>
+          </div>
+          <div>
+            <h3 class="font-bold text-white text-base">EMERGENCY SOS BROADCAST ACTIVE</h3>
+            <p id="sosAlertText" class="text-xs text-rose-100">Scanning nearest donors in 25km radius...</p>
+          </div>
+        </div>
+        <button onclick="dismissSosBanner()" class="text-white hover:text-slate-200 text-sm bg-black/30 px-3 py-1 rounded">Dismiss</button>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        
+        <!-- Left: Emergency Request Trigger Form -->
+        <div class="lg:col-span-4 bg-slate-800/80 rounded-2xl p-5 border border-slate-700/60 shadow-xl flex flex-col justify-between">
+          <div>
+            <div class="flex items-center justify-between mb-4">
+              <h2 class="text-lg font-bold text-white flex items-center gap-2">
+                <i class="fa-solid fa-radiation text-rose-500"></i> Trigger Emergency SOS
+              </h2>
+              <span class="text-xs bg-rose-500/20 text-rose-400 px-2 py-0.5 rounded font-mono">Real-Time</span>
+            </div>
+
+            <form id="emergencyForm" onsubmit="triggerEmergencySOS(event)" class="space-y-3.5">
+              <div>
+                <label class="block text-xs font-semibold text-slate-300 mb-1">Select Hospital</label>
+                <select id="sosHospital" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-200 focus:outline-none focus:border-rose-500">
+                  <!-- Populated by JS -->
+                </select>
+              </div>
+
+              <div class="grid grid-cols-2 gap-3">
+                <div>
+                  <label class="block text-xs font-semibold text-slate-300 mb-1">Blood Group</label>
+                  <select id="sosBloodGroup" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm font-bold text-rose-400 focus:outline-none focus:border-rose-500">
+                    <option value="O-">O- (Universal)</option>
+                    <option value="O+">O+</option>
+                    <option value="A-">A-</option>
+                    <option value="A+" selected>A+</option>
+                    <option value="B-">B-</option>
+                    <option value="B+">B+</option>
+                    <option value="AB-">AB-</option>
+                    <option value="AB+">AB+</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-300 mb-1">Units (Bags)</label>
+                  <input type="number" id="sosUnits" value="2" min="1" max="10" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-200 focus:outline-none focus:border-rose-500">
+                </div>
+              </div>
+
+              <div class="grid grid-cols-2 gap-3">
+                <div>
+                  <label class="block text-xs font-semibold text-slate-300 mb-1">Urgency Tier</label>
+                  <select id="sosUrgency" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-xs font-semibold text-amber-400 focus:outline-none focus:border-rose-500">
+                    <option value="CRITICAL">🔴 Critical (< 1 hour)</option>
+                    <option value="HIGH">🟠 High (1 - 3 hours)</option>
+                    <option value="MEDIUM">🟡 Medium (Today)</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-300 mb-1">Patient Name</label>
+                  <input type="text" id="sosPatientName" value="K. Santhosh (ICU Bed 14)" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-200 focus:outline-none focus:border-rose-500">
+                </div>
+              </div>
+
+              <div>
+                <label class="block text-xs font-semibold text-slate-300 mb-1">Doctor / Attendant Contact</label>
+                <input type="tel" id="sosContactPhone" value="+91 94441 98765" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-200 focus:outline-none focus:border-rose-500">
+              </div>
+
+              <div class="pt-2">
+                <button type="submit" id="btnBroadcast" class="w-full bg-gradient-to-r from-rose-600 to-red-600 hover:from-rose-500 hover:to-red-500 text-white font-bold py-3 px-4 rounded-xl shadow-lg shadow-rose-600/40 flex items-center justify-center gap-2 transition-all transform active:scale-95">
+                  <i class="fa-solid fa-satellite-dish"></i>
+                  <span>Broadcast Smart Emergency SOS</span>
+                </button>
+              </div>
+            </form>
+          </div>
+
+          <div class="mt-4 p-3 bg-slate-900/90 rounded-xl border border-slate-800 text-xs text-slate-400 space-y-1">
+            <p class="font-semibold text-slate-300"><i class="fa-solid fa-shield-halved text-emerald-400 mr-1"></i> Smart Matching Protocol:</p>
+            <p>1. Haversine distance geofence (25 km radius)</p>
+            <p>2. Blood compatibility matrix + 90-day cooldown</p>
+            <p>3. Prioritizes nearest & highest reliability donors</p>
+          </div>
+        </div>
+
+        <!-- Right: Interactive Map & Live Matched Feed -->
+        <div class="lg:col-span-8 space-y-4">
+          <!-- Leaflet Live Map Card -->
+          <div class="bg-slate-800/80 rounded-2xl p-4 border border-slate-700/60 shadow-xl">
+            <div class="flex items-center justify-between mb-3">
+              <div class="flex items-center gap-2">
+                <h3 class="font-bold text-white text-sm">Real-time Emergency Geofence Map</h3>
+                <span class="text-xs text-slate-400">(Chennai & Environs)</span>
+              </div>
+              <div class="flex items-center gap-3 text-xs">
+                <span class="flex items-center gap-1"><span class="w-3 h-3 rounded-full bg-red-500 inline-block"></span> Hospital</span>
+                <span class="flex items-center gap-1"><span class="w-3 h-3 rounded-full bg-emerald-500 inline-block"></span> Available Donor</span>
+                <span class="flex items-center gap-1"><span class="w-3 h-3 rounded-full bg-amber-500 inline-block"></span> Cooldown</span>
+                <span class="flex items-center gap-1"><span class="w-3 h-3 rounded-full bg-blue-500 inline-block"></span> En Route</span>
+              </div>
+            </div>
+            <!-- Leaflet Container -->
+            <div id="map" class="h-96 w-full rounded-xl overflow-hidden border border-slate-700 shadow-inner z-0"></div>
+          </div>
+
+          <!-- Matched Donors Ranking List -->
+          <div class="bg-slate-800/80 rounded-2xl p-4 border border-slate-700/60 shadow-xl">
+            <div class="flex items-center justify-between mb-3">
+              <h3 class="font-bold text-white text-sm flex items-center gap-2">
+                <i class="fa-solid fa-list-ol text-rose-500"></i> Smart Ranked Donors for Current Request
+              </h3>
+              <span id="matchedCountBadge" class="text-xs bg-slate-700 text-slate-300 px-2 py-0.5 rounded-full font-mono">0 matched</span>
+            </div>
+
+            <div id="matchedDonorsList" class="space-y-2 max-h-56 overflow-y-auto pr-1">
+              <div class="text-center py-8 text-slate-500 text-sm">
+                <i class="fa-solid fa-satellite text-3xl mb-2 block"></i>
+                Trigger an Emergency SOS above to calculate nearest donors and auto-dispatch alerts.
+              </div>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- ============================================================== -->
+    <!-- TAB 2: DONOR DASHBOARD & SIMULATOR                             -->
+    <!-- ============================================================== -->
+    <section id="view-donor" class="hidden space-y-6">
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        
+        <!-- Donor Profile Card -->
+        <div class="bg-slate-800/80 rounded-2xl p-5 border border-slate-700/60 shadow-xl">
+          <div class="flex items-center gap-4 mb-4">
+            <div class="w-14 h-14 rounded-2xl bg-gradient-to-tr from-rose-500 to-amber-500 flex items-center justify-center text-xl font-bold text-white shadow-lg">
+              KR
+            </div>
+            <div>
+              <h3 class="font-bold text-white text-base">Karthik Raja</h3>
+              <p class="text-xs text-slate-400">Registered Citizen Donor</p>
+              <div class="flex items-center gap-2 mt-1">
+                <span class="text-xs bg-rose-500/20 text-rose-300 font-bold px-2 py-0.5 rounded border border-rose-500/30">O- (Universal)</span>
+                <span class="text-xs bg-emerald-500/20 text-emerald-300 font-bold px-2 py-0.5 rounded">Badge: Lifesaver 🌟</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="border-t border-slate-700/60 pt-4 space-y-3 text-sm">
+            <div class="flex justify-between items-center">
+              <span class="text-slate-400 text-xs">Donation Eligibility:</span>
+              <span class="text-xs font-semibold text-emerald-400 flex items-center gap-1">
+                <i class="fa-solid fa-circle-check"></i> Eligible (Last: 140 days ago)
+              </span>
+            </div>
+            <div class="flex justify-between items-center">
+              <span class="text-slate-400 text-xs">Response Reliability:</span>
+              <span class="text-xs font-bold text-slate-200">98% (High Priority)</span>
+            </div>
+            <div class="flex justify-between items-center">
+              <span class="text-slate-400 text-xs">Registered Location:</span>
+              <span class="text-xs text-slate-300">Egmore, Chennai</span>
+            </div>
+
+            <!-- Availability Toggle -->
+            <div class="pt-3 border-t border-slate-700/60 flex items-center justify-between">
+              <div>
+                <p class="text-xs font-bold text-white">Emergency Duty Status</p>
+                <p class="text-xs text-slate-400">Receive SOS push notifications</p>
+              </div>
+              <label class="relative inline-flex items-center cursor-pointer">
+                <input type="checkbox" id="donorDutyToggle" checked onchange="toggleDonorDuty(this)" class="sr-only peer">
+                <div class="w-11 h-6 bg-slate-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-emerald-600"></div>
+              </label>
+            </div>
+          </div>
+        </div>
+
+        <!-- Incoming Emergency Alert Simulator for this Donor -->
+        <div class="lg:col-span-2 bg-slate-800/80 rounded-2xl p-5 border border-slate-700/60 shadow-xl flex flex-col justify-between">
+          <div>
+            <div class="flex items-center justify-between mb-4">
+              <h3 class="font-bold text-white text-base flex items-center gap-2">
+                <i class="fa-solid fa-mobile-screen-button text-rose-500"></i> Citizen Donor App Screen (Simulation)
+              </h3>
+              <span class="text-xs bg-slate-700 text-slate-300 px-2 py-0.5 rounded">Phone Device View</span>
+            </div>
+
+            <div id="donorIncomingAlertContainer">
+              <!-- When SOS is active, show the emergency card here -->
+              <div class="border border-dashed border-slate-700 rounded-xl p-8 text-center text-slate-500">
+                <i class="fa-regular fa-bell-slash text-3xl mb-2 block"></i>
+                <p class="text-sm">No active emergency alerts at this moment.</p>
+                <p class="text-xs text-slate-500 mt-1">When a hospital triggers an SOS for O- or compatible blood, it will instantly pop up here!</p>
+              </div>
+            </div>
+          </div>
+
+          <div class="mt-4 p-3 bg-slate-900 rounded-xl text-xs text-slate-400 flex items-center gap-3">
+            <i class="fa-solid fa-shield text-rose-400 text-lg"></i>
+            <div>
+              <p class="font-semibold text-slate-300">Donor Privacy Protected</p>
+              <p>Your mobile number is only masked and shared after you tap "Accept & Dispatch". No spam marketing calls.</p>
+            </div>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- All Registered Donors Table -->
+      <div class="bg-slate-800/80 rounded-2xl p-5 border border-slate-700/60 shadow-xl">
+        <h3 class="font-bold text-white text-base mb-3 flex items-center gap-2">
+          <i class="fa-solid fa-users text-rose-500"></i> All Registered Regional Donors Directory
+        </h3>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left text-xs">
+            <thead class="bg-slate-900 text-slate-400 font-semibold border-b border-slate-700">
+              <tr>
+                <th class="p-2.5">Donor Name</th>
+                <th class="p-2.5">Blood Group</th>
+                <th class="p-2.5">Location</th>
+                <th class="p-2.5">Status</th>
+                <th class="p-2.5">Last Donated</th>
+                <th class="p-2.5">Eligibility</th>
+                <th class="p-2.5">Reliability</th>
+              </tr>
+            </thead>
+            <tbody id="allDonorsTableBody" class="divide-y divide-slate-700/50 text-slate-300">
+              <!-- Populated by JS -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============================================================== -->
+    <!-- TAB 3: ORGAN COORDINATION REGISTRY (LEGAL & COMPLIANT)         -->
+    <!-- ============================================================== -->
+    <section id="view-organ" class="hidden space-y-6">
+      
+      <!-- Regulatory Warning Banner -->
+      <div class="bg-amber-950/40 border border-amber-500/40 rounded-xl p-4 flex items-start gap-3">
+        <i class="fa-solid fa-scale-balanced text-amber-400 text-xl mt-0.5"></i>
+        <div class="text-xs text-amber-200/90 leading-relaxed">
+          <span class="font-bold text-amber-300 text-sm block mb-0.5">TRANSTAN / NOTTO Regulatory Compliance Protocol:</span>
+          Organ allocation operates strictly through authorized hospital-to-hospital verification under the <em>Transplantation of Human Organs Act (THOA)</em>. ReBlood provides automated matching based on medical urgency (MELD/KDPI scores), HLA tissue & ABO compatibility for certified transplant centers. <strong>Peer-to-peer civilian trading is prohibited.</strong>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        
+        <!-- Left: Deceased / Brain-Death Donor Notification Form -->
+        <div class="lg:col-span-5 bg-slate-800/80 rounded-2xl p-5 border border-slate-700/60 shadow-xl">
+          <h3 class="font-bold text-white text-base mb-1 flex items-center gap-2">
+            <i class="fa-solid fa-hospital-user text-rose-500"></i> Certified Hospital Organ Dispatch
+          </h3>
+          <p class="text-xs text-slate-400 mb-4">Report an approved brain-death donor for automated state waitlist allocation.</p>
+
+          <form id="organMatchForm" onsubmit="matchOrganWaitlist(event)" class="space-y-3.5">
+            <div>
+              <label class="block text-xs font-semibold text-slate-300 mb-1">Donor Hospital</label>
+              <select id="organHospital" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-200">
+                <!-- Populated by JS -->
+              </select>
+            </div>
+
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs font-semibold text-slate-300 mb-1">Available Organ</label>
+                <select id="organType" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm font-semibold text-rose-400">
+                  <option value="Kidney">Kidney (Renal)</option>
+                  <option value="Liver">Liver (Hepatic)</option>
+                  <option value="Heart">Heart (Cardiac)</option>
+                  <option value="Cornea">Cornea (Ocular)</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-300 mb-1">Donor Blood Group</label>
+                <select id="organDonorBloodGroup" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm font-bold text-slate-200">
+                  <option value="O">O</option>
+                  <option value="A">A</option>
+                  <option value="B">B</option>
+                  <option value="AB">AB</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs font-semibold text-slate-300 mb-1">Donor Age</label>
+                <input type="number" id="organDonorAge" value="38" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-200">
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-300 mb-1">Ischemia Cold Limit</label>
+                <input type="text" value="6 - 8 Hours" readonly class="w-full bg-slate-900/50 border border-slate-800 rounded-lg px-3 py-2 text-xs text-slate-400">
+              </div>
+            </div>
+
+            <button type="submit" class="w-full bg-gradient-to-r from-amber-600 to-rose-600 hover:from-amber-500 hover:to-rose-500 text-white font-bold py-3 px-4 rounded-xl shadow-lg shadow-rose-600/30 flex items-center justify-center gap-2 transition-all">
+              <i class="fa-solid fa-code-compare"></i>
+              <span>Run State Waitlist Compatibility Match</span>
+            </button>
+          </form>
+        </div>
+
+        <!-- Right: State Waitlist Matches -->
+        <div class="lg:col-span-7 bg-slate-800/80 rounded-2xl p-5 border border-slate-700/60 shadow-xl">
+          <div class="flex items-center justify-between mb-3">
+            <h3 class="font-bold text-white text-base flex items-center gap-2">
+              <i class="fa-solid fa-clipboard-list text-amber-500"></i> Priority Allocation Results
+            </h3>
+            <span id="organMatchCount" class="text-xs bg-slate-700 text-slate-300 px-2.5 py-0.5 rounded-full font-mono">Standby</span>
+          </div>
+
+          <div id="organResultsContainer" class="space-y-3 max-h-96 overflow-y-auto pr-1">
+            <!-- Populated on click -->
+            <div class="text-center py-12 text-slate-500 text-sm">
+              <i class="fa-solid fa-heart-pulse text-4xl mb-3 text-slate-600 block"></i>
+              Select an available organ and trigger matching to see patient queue prioritized by MELD/KDPI severity.
+            </div>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- State Active Organ Registry Table -->
+      <div class="bg-slate-800/80 rounded-2xl p-5 border border-slate-700/60 shadow-xl">
+        <h3 class="font-bold text-white text-base mb-3 flex items-center gap-2">
+          <i class="fa-solid fa-file-medical text-rose-500"></i> Verified State Recipient Registry (TRANSTAN Live Queue)
+        </h3>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left text-xs">
+            <thead class="bg-slate-900 text-slate-400 font-semibold border-b border-slate-700">
+              <tr>
+                <th class="p-2.5">Recipient ID</th>
+                <th class="p-2.5">Patient Name</th>
+                <th class="p-2.5">Organ Required</th>
+                <th class="p-2.5">Blood Group</th>
+                <th class="p-2.5">Hospital Center</th>
+                <th class="p-2.5">MELD / KDPI Score</th>
+                <th class="p-2.5">Urgency Tier</th>
+                <th class="p-2.5">Doctor Verification</th>
+              </tr>
+            </thead>
+            <tbody id="organWaitlistTableBody" class="divide-y divide-slate-700/50 text-slate-300">
+              <!-- Populated by JS -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+    </section>
+
+    <!-- ============================================================== -->
+    <!-- TAB 4: BLOOD BANKS & INVENTORY STOCKS                          -->
+    <!-- ============================================================== -->
+    <section id="view-banks" class="hidden space-y-6">
+      <div class="flex items-center justify-between">
+        <div>
+          <h2 class="text-xl font-bold text-white">Regional Blood Bank Inventory Network</h2>
+          <p class="text-xs text-slate-400">Live reserves with automatic scarcity threshold alerts</p>
+        </div>
+        <button onclick="loadBloodBanks()" class="text-xs bg-slate-800 hover:bg-slate-700 px-3 py-1.5 rounded-lg border border-slate-700 text-slate-300 flex items-center gap-1.5">
+          <i class="fa-solid fa-arrows-rotate"></i> Refresh Stocks
+        </button>
+      </div>
+
+      <div id="bloodBanksContainer" class="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <!-- Rendered by JS -->
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Audio element for emergency chime -->
+  <audio id="sosAudio" preload="auto">
+    <source src="https://assets.mixkit.co/active_storage/sfx/2869/2869-preview.mp3" type="audio/mp3">
+  </audio>
+
+  <!-- Footer -->
+  <footer class="bg-slate-950 border-t border-slate-800/80 py-4 text-center text-xs text-slate-500">
+    <div class="max-w-7xl mx-auto px-4 flex flex-col md:flex-row items-center justify-between gap-2">
+      <p>ReBlood System &copy; 2026. Built with Node.js, Express, Geolocation Engine & Leaflet.</p>
+      <p class="text-slate-400">Designated for Emergency Healthcare & College Review Demonstrations</p>
+    </div>
+  </footer>
+
+  <script src="app.js?v=2.1"></script>
+</body>
+</html>

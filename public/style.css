@@ -1,0 +1,75 @@
+/* Custom Styles for ReBlood */
+
+/* Pulse animation for emergency elements */
+@keyframes emergency-glow {
+  0%, 100% {
+    box-shadow: 0 0 15px rgba(225, 29, 72, 0.4);
+  }
+  50% {
+    box-shadow: 0 0 30px rgba(225, 29, 72, 0.8);
+  }
+}
+
+.emergency-pulse {
+  animation: emergency-glow 1.8s infinite;
+}
+
+/* Tab button styles */
+.tab-btn {
+  transition: all 0.2s ease-in-out;
+}
+
+.active-tab {
+  border-bottom-color: #f43f5e !important;
+  color: #fb7185 !important;
+}
+
+/* Map marker styles */
+.pulse-marker-hospital {
+  background-color: #ef4444;
+  border-radius: 50%;
+  border: 3px solid #ffffff;
+  box-shadow: 0 0 15px rgba(239, 68, 68, 0.9);
+  animation: pulse-ring 1.5s cubic-bezier(0.215, 0.61, 0.355, 1) infinite;
+}
+
+@keyframes pulse-ring {
+  0% {
+    transform: scale(0.95);
+    box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.7);
+  }
+  70% {
+    transform: scale(1.1);
+    box-shadow: 0 0 0 12px rgba(239, 68, 68, 0);
+  }
+  100% {
+    transform: scale(0.95);
+    box-shadow: 0 0 0 0 rgba(239, 68, 68, 0);
+  }
+}
+
+/* Custom scrollbar */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: #0f172a;
+}
+::-webkit-scrollbar-thumb {
+  background: #334155;
+  border-radius: 3px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #475569;
+}
+
+/* Dark mode map styling without requiring any API key */
+#map {
+  background-color: #0f172a !important;
+}
+
+.dark-tiles {
+  filter: brightness(0.6) invert(1) contrast(3) hue-rotate(200deg) saturate(0.3) brightness(0.7);
+}
+
